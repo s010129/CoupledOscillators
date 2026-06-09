@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>磁耦合擺模擬器 · Magnetically Coupled Pendula</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050a14;
+    --bg2:#0a1322;
+    --panel:#0c1626;
+    --panel2:#10203a;
+    --line:#16304f;
+    --cyan:#00d4ff;
+    --cyan-dim:#0a7ea0;
+    --ink:#cfe6f5;
+    --ink-dim:#6f93ad;
+    --pole-n:#ff3b5c;   /* N 極 紅 */
+    --pole-s:#2e7bff;   /* S 極 藍 */
+    --amber:#ffcf52;
+    --grid:#0e2238;
+    --glow:0 0 12px rgba(0,212,255,.55);
+    --mono:'JetBrains Mono','Orbitron',monospace;
+    --disp:'Orbitron',var(--mono);
+    --body:'Noto Sans TC',system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--body);overflow-x:hidden}
+  #stars{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.7}
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:18px 14px 60px}
+
+  /* ---------- header ---------- */
+  header{text-align:center;padding:14px 6px 22px;border-bottom:1px solid var(--line);margin-bottom:18px;position:relative}
+  header::after{content:"";position:absolute;left:50%;bottom:-1px;transform:translateX(-50%);width:160px;height:2px;background:linear-gradient(90deg,transparent,var(--cyan),transparent);box-shadow:var(--glow)}
+  h1{font-family:var(--disp);font-weight:900;letter-spacing:2px;margin:0;font-size:clamp(22px,5vw,38px);
+     background:linear-gradient(180deg,#eafcff,#48c6f0);-webkit-background-clip:text;background-clip:text;color:transparent;
+     text-shadow:0 0 26px rgba(0,212,255,.25)}
+  .sub{font-family:var(--mono);color:var(--ink-dim);letter-spacing:3px;font-size:11px;margin-top:8px;text-transform:uppercase}
+  .tag{display:inline-block;margin-top:10px;font-size:11px;color:var(--cyan);border:1px solid var(--cyan-dim);
+       border-radius:20px;padding:3px 12px;letter-spacing:1px;background:rgba(0,212,255,.05)}
+
+  /* ---------- panels ---------- */
+  .panel{background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);border-radius:12px;
+         box-shadow:inset 0 1px 0 rgba(255,255,255,.03),0 6px 24px rgba(0,0,0,.4);margin-bottom:16px;overflow:hidden}
+  .panel-h{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);
+           background:rgba(0,212,255,.04);font-family:var(--disp);font-size:13px;letter-spacing:2px;color:var(--cyan);text-transform:uppercase}
+  .panel-h .dot{width:8px;height:8px;border-radius:50%;background:var(--cyan);box-shadow:var(--glow);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .panel-b{padding:14px}
+
+  /* ---------- simulation ---------- */
+  .sim-wrap{position:relative}
+  #sim{display:block;width:100%;height:auto;background:radial-gradient(120% 90% at 50% 0%,#0a1830 0%,#060c18 70%);border-radius:8px}
+  .readout{position:absolute;top:10px;left:10px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+  .rd{font-family:var(--mono);font-size:11px;background:rgba(5,12,22,.7);border:1px solid var(--line);border-radius:6px;padding:5px 9px;backdrop-filter:blur(4px)}
+  .rd b{color:var(--cyan);font-weight:700}
+  .rd .v1{color:#46e0ff}
+  .rd .v2{color:#ff8a5c}
+  .mode-badge{position:absolute;top:10px;right:10px;font-family:var(--disp);font-size:11px;letter-spacing:1px;
+              background:rgba(0,212,255,.1);border:1px solid var(--cyan-dim);color:var(--cyan);border-radius:6px;padding:5px 10px}
+
+  /* ---------- buttons ---------- */
+  .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  button{font-family:var(--disp);font-size:12px;letter-spacing:1px;color:var(--ink);background:var(--panel2);
+         border:1px solid var(--line);border-radius:8px;padding:9px 13px;cursor:pointer;transition:.15s;flex:1 1 auto;min-width:84px}
+  button:hover{border-color:var(--cyan-dim);color:var(--cyan);box-shadow:0 0 0 1px rgba(0,212,255,.15) inset}
+  button:active{transform:translateY(1px)}
+  button.active{background:rgba(0,212,255,.16);border-color:var(--cyan);color:#eafcff;box-shadow:var(--glow)}
+  button.primary{background:linear-gradient(180deg,#0a4f63,#072b38);border-color:var(--cyan-dim);color:#eafcff}
+  .seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:1 1 auto}
+  .seg button{border:none;border-radius:0;flex:1}
+  .seg button:not(:last-child){border-right:1px solid var(--line)}
+
+  /* ---------- controls / sliders ---------- */
+  .ctrl-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 22px}
+  .ctrl label{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--ink-dim);margin-bottom:6px;letter-spacing:.5px}
+  .ctrl label .nm{color:var(--ink)}
+  .ctrl label .val{font-family:var(--mono);color:var(--cyan);font-size:13px}
+  .ctrl label .val small{color:var(--ink-dim);font-size:10px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:4px;border-radius:4px;
+        background:linear-gradient(90deg,var(--cyan-dim),var(--line));outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+        background:radial-gradient(circle at 35% 35%,#bff4ff,#00d4ff);border:1px solid #033;cursor:pointer;box-shadow:var(--glow)}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border:none;border-radius:50%;
+        background:radial-gradient(circle at 35% 35%,#bff4ff,#00d4ff);cursor:pointer;box-shadow:var(--glow)}
+
+  /* ---------- charts ---------- */
+  .charts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .chart-box canvas{display:block;width:100%;height:auto;background:#060d18;border-radius:8px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11px;font-family:var(--mono);color:var(--ink-dim);margin-top:8px;padding:0 4px}
+  .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+  /* ---------- data ---------- */
+  .data-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+  .stat .k{font-size:11px;color:var(--ink-dim);letter-spacing:.5px}
+  .stat .n{font-family:var(--mono);font-size:20px;color:var(--cyan);margin-top:3px;font-weight:700}
+  .stat .u{font-size:11px;color:var(--ink-dim);margin-left:3px;font-weight:400}
+  .stat.warn{border-color:#7a3b2e}.stat.warn .n{color:var(--pole-n)}
+
+  /* ---------- formulas ---------- */
+  details{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+  summary{cursor:pointer;padding:12px 16px;font-family:var(--disp);font-size:13px;letter-spacing:2px;color:var(--cyan);
+          list-style:none;background:rgba(0,212,255,.04)}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸ ";color:var(--cyan-dim)}
+  details[open] summary::before{content:"▾ "}
+  .doc{padding:6px 18px 20px;line-height:1.85;color:var(--ink);font-size:14.5px}
+  .doc h3{font-family:var(--disp);color:#9fe9ff;font-size:14px;letter-spacing:1px;margin:22px 0 8px;border-left:3px solid var(--cyan);padding-left:10px}
+  .doc p{color:#b9d6ea;margin:8px 0}
+  .fml{font-family:var(--mono);background:#08111f;border:1px solid var(--line);border-left:3px solid var(--cyan-dim);
+       border-radius:6px;padding:11px 15px;margin:12px 0;color:#d9f3ff;font-size:14px;overflow-x:auto;letter-spacing:.3px}
+  .fml .c{color:var(--cyan)}.fml .r{color:var(--pole-n)}.fml .b{color:var(--pole-s)}.fml .a{color:var(--amber)}.fml .d{color:var(--ink-dim)}
+  sub,sup{font-size:.72em}
+  .note{font-size:12.5px;color:var(--ink-dim);border-top:1px dashed var(--line);margin-top:18px;padding-top:12px}
+  .kbd{font-family:var(--mono);background:#0b1726;border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--cyan);font-size:12px}
+
+  @media(max-width:720px){
+    .ctrl-grid{grid-template-columns:1fr}
+    .charts{grid-template-columns:1fr}
+    .readout{position:static;margin-bottom:10px}
+    .mode-badge{top:6px;right:6px}
+  }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="wrap">
+
+  <header>
+    <h1>磁耦合擺模擬器</h1>
+    <div class="sub">Magnetically Coupled Pendula &nbsp;·&nbsp; Normal Modes &amp; Energy Exchange</div>
+    <div class="tag">互動式科學試驗所 · 物理模組</div>
+  </header>
+
+  <!-- ===================== 模擬 ===================== -->
+  <div class="panel">
+    <div class="panel-h"><span class="dot"></span>模擬 SIMULATION</div>
+    <div class="panel-b">
+      <div class="sim-wrap">
+        <canvas id="sim"></canvas>
+        <div class="readout">
+          <div class="rd"><b>t</b> = <span id="rtime">0.00</span> s</div>
+          <div class="rd">α<sub>1</sub> = <span class="v1" id="ra1">0.0</span>°</div>
+          <div class="rd">α<sub>2</sub> = <span class="v2" id="ra2">0.0</span>°</div>
+          <div class="rd"><b>F</b><sub>磁</sub> = <span id="rforce">0.00</span> N</div>
+        </div>
+        <div class="mode-badge" id="modeBadge">能量交換</div>
+      </div>
+
+      <div class="btnrow">
+        <div class="seg">
+          <button data-mode="inphase">同相模</button>
+          <button data-mode="antiphase">反相模</button>
+          <button data-mode="beat" class="active">能量交換</button>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button id="playBtn" class="primary">⏸ 暫停</button>
+        <button id="resetBtn">↺ 重設</button>
+        <div class="seg">
+          <button data-pol="repel" class="active">排斥 (同極相對)</button>
+          <button data-pol="attract">吸引 (異極相對)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 控制區 ===================== -->
+  <div class="panel">
+    <div class="panel-h"><span class="dot"></span>控制區 PARAMETERS</div>
+    <div class="panel-b">
+      <div class="ctrl-grid">
+        <div class="ctrl"><label><span class="nm">擺長 L</span><span class="val"><span id="vL">1.00</span><small> m</small></span></label><input type="range" id="L" min="0.4" max="1.5" step="0.01" value="1.00"></div>
+        <div class="ctrl"><label><span class="nm">擺質量 M</span><span class="val"><span id="vM">0.50</span><small> kg</small></span></label><input type="range" id="M" min="0.1" max="2" step="0.05" value="0.50"></div>
+        <div class="ctrl"><label><span class="nm">磁鐵位置 h</span><span class="val"><span id="vh">0.45</span><small> m</small></span></label><input type="range" id="h" min="0.05" max="1.0" step="0.01" value="0.45"></div>
+        <div class="ctrl"><label><span class="nm">樞軸間距 D</span><span class="val"><span id="vD">0.32</span><small> m</small></span></label><input type="range" id="D" min="0.12" max="0.8" step="0.01" value="0.32"></div>
+        <div class="ctrl"><label><span class="nm">磁極強度 q<sub>m</sub></span><span class="val"><span id="vq">600</span><small> A·m</small></span></label><input type="range" id="q" min="0" max="1000" step="10" value="600"></div>
+        <div class="ctrl"><label><span class="nm">重力 g</span><span class="val"><span id="vg">9.81</span><small> m/s²</small></span></label><input type="range" id="g" min="1.6" max="20" step="0.01" value="9.81"></div>
+        <div class="ctrl"><label><span class="nm">初始振幅 A</span><span class="val"><span id="vA">8</span><small> °</small></span></label><input type="range" id="A" min="1" max="15" step="0.5" value="8"></div>
+        <div class="ctrl"><label><span class="nm">播放速度</span><span class="val"><span id="vS">1.5</span><small> ×</small></span></label><input type="range" id="S" min="0.25" max="4" step="0.05" value="1.5"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 圖表 ===================== -->
+  <div class="panel">
+    <div class="panel-h"><span class="dot"></span>圖表 GRAPHS</div>
+    <div class="panel-b">
+      <div class="charts">
+        <div class="chart-box">
+          <canvas id="trace"></canvas>
+          <div class="legend">
+            <span><i style="background:#46e0ff;box-shadow:0 0 6px #46e0ff"></i>α₁(t)</span>
+            <span><i style="background:#ff8a5c;box-shadow:0 0 6px #ff8a5c"></i>α₂(t)</span>
+            <span style="color:var(--ink-dim)">縱軸：角度 (°) ｜ 橫軸：時間 (s)</span>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="dispersion"></canvas>
+          <div class="legend">
+            <span><i style="background:#7fffd4;box-shadow:0 0 6px #7fffd4"></i>ω₀ 同相</span>
+            <span><i style="background:#ff5c8a;box-shadow:0 0 6px #ff5c8a"></i>ω₁ 反相</span>
+            <span><i style="background:#ffcf52;box-shadow:0 0 6px #ffcf52"></i>ωₑ 拍頻</span>
+            <span style="color:var(--ink-dim)">頻率 vs 磁鐵位置 h</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 數據 ===================== -->
+  <div class="panel">
+    <div class="panel-h"><span class="dot"></span>數據 MEASUREMENTS</div>
+    <div class="panel-b">
+      <div class="data-grid">
+        <div class="stat"><div class="k">ω₀ · 同相頻率</div><div class="n"><span id="dW0">0</span><span class="u">rad/s</span></div></div>
+        <div class="stat"><div class="k">ω₁ · 反相頻率</div><div class="n" id="boxW1"><span id="dW1">0</span><span class="u">rad/s</span></div></div>
+        <div class="stat"><div class="k">ωₑ · 拍頻</div><div class="n"><span id="dWe">0</span><span class="u">rad/s</span></div></div>
+        <div class="stat"><div class="k">T₀ · 同相週期</div><div class="n"><span id="dT0">0</span><span class="u">s</span></div></div>
+        <div class="stat"><div class="k">Tₑ · 能量交換週期</div><div class="n" id="boxTe"><span id="dTe">0</span><span class="u">s</span></div></div>
+        <div class="stat"><div class="k">K<sub>eff</sub> · 等效耦合常數</div><div class="n"><span id="dK">0</span><span class="u">N/m</span></div></div>
+        <div class="stat"><div class="k">r₀ · 平衡磁距</div><div class="n"><span id="dR">0</span><span class="u">m</span></div></div>
+        <div class="stat"><div class="k">α<sub>eq</sub> · 靜態偏角</div><div class="n"><span id="dEq">0</span><span class="u">°</span></div></div>
+      </div>
+      <p class="note" id="theoryNote">理論驗證：依小角度耦合擺理論，反相模頻率 ω₁ 隨磁鐵位置 h 增大而上升，且頻率分裂 (ω₁²−ω₀²) ∝ h²；拍頻 ωₑ = |ω₁ − ω₀|。可拖曳 h 滑桿，觀察右側「頻率 vs h」曲線是否符合。</p>
+    </div>
+  </div>
+
+  <!-- ===================== 原理 ===================== -->
+  <details>
+    <summary>物理原理與公式推導 PHYSICS</summary>
+    <div class="doc">
+
+      <h3>1 · 系統設定</h3>
+      <p>兩根完全相同的剛性桿（長度 L、質量 M），各自繞頂端樞軸擺動，兩樞軸相距 D。每根桿在距樞軸 h 處固定一塊磁鐵，兩磁鐵隔著間隙相對。把 6.3 節的「耦合彈簧」換成「磁鐵」即為本系統。角度 α 由鉛直方向量起，並假設振幅極小：</p>
+      <div class="fml">sin α ≈ α &nbsp;,&nbsp; cos α ≈ 1 &nbsp;<span class="d">（小角度近似）</span></div>
+
+      <h3>2 · 單擺（物理擺）</h3>
+      <p>均勻桿繞一端擺動，轉動慣量 I = <sup>1</sup>⁄<sub>3</sub>ML²，重心距軸 d = L/2。力矩方程：</p>
+      <div class="fml">I·<span class="c">α̈</span> = −M g d·sin α &nbsp;&nbsp;⟹&nbsp;&nbsp; α̈ + ω₀²·α = 0</div>
+      <div class="fml">ω₀² = <span class="c">M g d / I</span> = 3g / (2L)&nbsp;&nbsp;<span class="d">（與質量無關）</span></div>
+
+      <h3>3 · 磁單極作用力（磁庫侖定律）</h3>
+      <p>將兩塊磁鐵理想化為帶磁荷 q<sub>m</sub> 的「磁單極」，其交互作用力遵守平方反比律，形式與庫侖定律相同：</p>
+      <div class="fml">F(r) = <span class="c">μ₀</span> · q<sub>m1</sub> q<sub>m2</sub> / (<span class="c">4π</span> r²)&nbsp;&nbsp;,&nbsp;&nbsp; μ₀/4π = 10⁻⁷ T·m/A</div>
+      <p>同極相對 → 排斥（力把磁鐵推開）；異極相對 → 吸引。小角度下兩磁鐵幾乎等高，間距以水平分量為主：</p>
+      <div class="fml">r = D − h(α₁ − α₂)</div>
+
+      <h3>4 · 耦合運動方程</h3>
+      <p>水平磁力作用在距軸 h 處，對樞軸產生力矩 ±h·F。令 β = μ₀q<sub>m1</sub>q<sub>m2</sub>/4π（排斥為正）：</p>
+      <div class="fml">I·α̈₁ = −M g d·α₁ <span class="r">− h·β / r²</span><br>I·α̈₂ = −M g d·α₂ <span class="b">+ h·β / r²</span></div>
+      <p>此式與講義 (6.17)(6.18) 的「彈簧耦合擺」完全同形 —— 差別只在耦合力來自平方反比的磁力，而非線性的虎克力。</p>
+
+      <h3>5 · 線性化 → 等效耦合常數</h3>
+      <p>在平衡間距 r₀ 附近對 1/r² 做一階展開（−dF/dr = 2β/r³ 即磁交互作用的「剛度」），可得一條等效彈簧常數：</p>
+      <div class="fml"><span class="c">K<sub>eff</sub></span> = 2β / r₀³ = μ₀ q<sub>m1</sub> q<sub>m2</sub> / (2π r₀³)&nbsp;&nbsp;<span class="d">（∝ r₀⁻³）</span></div>
+
+      <h3>6 · 正則模與拍頻</h3>
+      <p><b>同相模（第一正則模）：</b>α₁ = α₂，兩磁鐵間距不變、磁力不作用，頻率僅由重力決定 → ω₀。<br>
+         <b>反相模（第二正則模）：</b>α₁ = −α₂，磁力提供額外回復力矩，頻率升高：</p>
+      <div class="fml">ω₁² = ω₀² + 2 K<sub>eff</sub> h² / I = ω₀² + <span class="a">4 β h² / (I r₀³)</span></div>
+      <p>當初始只推動一個擺時，運動是兩正則模的疊加，能量在兩擺間週期性來回交換（拍 beat）：</p>
+      <div class="fml">ωₑ = |ω₁ − ω₀| &nbsp;,&nbsp; 交換週期 Tₑ = 2π / |ω₁ − ω₀|</div>
+      <p>由於 ω₁²−ω₀² = 4βh²/(I r₀³)，在 r₀ 近似不變時 <b>頻率分裂正比於 h²</b>，與講義結論一致。排斥時 ω₁ &gt; ω₀（如同耦合彈簧）；吸引時 ω₁ &lt; ω₀，耦合過強時 ω₁² 可能變負而失穩（兩擺相吸崩潰）。</p>
+
+      <div class="note">
+        ⚙ 數值方法：模擬以四階 Runge–Kutta 積分「小角度幾何 + 完整 1/r² 磁力」的運動方程（保留磁力的非線性，故能呈現微小靜態偏角與真實耦合行為）。數據面板的 ω₀、ω₁、ωₑ 則為平衡點線性化的理論值，可與模擬互相對照。<br><br>
+        ⚠ 理想化說明：真實磁鐵是<b>磁偶極</b>，遠場力約 ∝ 1/r⁴；此處採你指定的「磁單極」模型（∝ 1/r²），可得到與彈簧最相似的等效耦合，適合教學對照。
+      </div>
+    </div>
+  </details>
+
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   磁耦合擺模擬器  —  自含、無外部相依（字型 CDN 失效會回退系統字）
+   ============================================================ */
+
+const MU0_4PI = 1e-7;        // μ0 / 4π  (T·m/A)
+const R_MIN   = 0.02;        // 磁鐵最小間距，避免 1/r² 發散
+const DEG = 180/Math.PI;
+
+/* ---------- 參數狀態 ---------- */
+const P = { L:1.0, M:0.5, g:9.81, h:0.45, D:0.32, q:600, A:8, speed:1.5, sign:+1 };
+let mode = 'beat';
+
+/* ---------- 衍生量 ---------- */
+const D = {};   // I, d, w0, beta, w1, we, Keff, req, eqAng ...
+function recompute(){
+  D.I  = (1/3)*P.M*P.L*P.L;
+  D.d  = P.L/2;
+  D.w0 = Math.sqrt(P.g*3/(2*P.L));               // = sqrt(Mgd/I)
+  D.beta = P.sign * MU0_4PI * P.q * P.q;         // β = ±μ0 q²/4π
+  // 平衡間距 r0：固定點迭代  a = -hβ/(Mgd r²) , r = D - 2h a
+  let r = P.D, a = 0, Mgd = P.M*P.g*D.d, ok=true;
+  for(let i=0;i<60;i++){
+    a = -P.h*D.beta/(Mgd*r*r);
+    let rn = P.D - 2*P.h*a;
+    if(rn < R_MIN){ rn = R_MIN; ok=false; }
+    if(Math.abs(rn-r)<1e-9){ r=rn; break; }
+    r = rn;
+  }
+  D.req = r; D.eqAng = a; D.stable = ok;
+  D.Keff = 2*D.beta/(r*r*r);                     // 等效耦合常數
+  const w1sq = D.w0*D.w0 + 2*D.Keff*P.h*P.h/D.I; // 反相模
+  D.w1sq = w1sq;
+  D.unstable = (w1sq <= 0) || !ok;
+  D.w1 = Math.sqrt(Math.max(w1sq,0));
+  D.we = Math.abs(D.w1 - D.w0);
+  updateData();
+  drawDispersion();
+}
+
+/* ---------- 力學：角加速度 ---------- */
+function sep(a1,a2){
+  let r = P.D - P.h*(a1-a2);
+  return r;
+}
+function accel(a1,a2){
+  let r = sep(a1,a2);
+  let rr = Math.max(r, R_MIN);          // 防發散
+  let F = D.beta/(rr*rr);               // 帶符號磁力（排斥>0）
+  let g0 = D.w0*D.w0;
+  let aa1 = -g0*a1 - (P.h*F)/D.I;
+  let aa2 = -g0*a2 + (P.h*F)/D.I;
+  return [aa1, aa2, F, r];
+}
+
+/* ---------- 狀態與積分 (RK4) ---------- */
+let st = { a1:0, a2:0, w1:0, w2:0 };
+let simTime = 0;
+let lastForce = 0, lastSep = 0;
+
+function deriv(s){
+  let [aa1,aa2,F] = accel(s.a1, s.a2);
+  lastForce = F;
+  return { a1:s.w1, a2:s.w2, w1:aa1, w2:aa2 };
+}
+function rk4(s, dt){
+  const k1 = deriv(s);
+  const s2 = { a1:s.a1+0.5*dt*k1.a1, a2:s.a2+0.5*dt*k1.a2, w1:s.w1+0.5*dt*k1.w1, w2:s.w2+0.5*dt*k1.w2 };
+  const k2 = deriv(s2);
+  const s3 = { a1:s.a1+0.5*dt*k2.a1, a2:s.a2+0.5*dt*k2.a2, w1:s.w1+0.5*dt*k2.w1, w2:s.w2+0.5*dt*k2.w2 };
+  const k3 = deriv(s3);
+  const s4 = { a1:s.a1+dt*k3.a1, a2:s.a2+dt*k3.a2, w1:s.w1+dt*k3.w1, w2:s.w2+dt*k3.w2 };
+  const k4 = deriv(s4);
+  s.a1 += dt/6*(k1.a1+2*k2.a1+2*k3.a1+k4.a1);
+  s.a2 += dt/6*(k1.a2+2*k2.a2+2*k3.a2+k4.a2);
+  s.w1 += dt/6*(k1.w1+2*k2.w1+2*k3.w1+k4.w1);
+  s.w2 += dt/6*(k1.w2+2*k2.w2+2*k3.w2+k4.w2);
+}
+
+/* ---------- 模式初始化 ---------- */
+function setMode(m){
+  mode = m;
+  const A = P.A/DEG;            // 振幅 (rad)
+  const e1 = D.eqAng, e2 = -D.eqAng;   // 平衡角 (排斥下 e1<0,e2>0)
+  if(m==='inphase'){   st={a1:e1+A, a2:e2+A, w1:0, w2:0}; }
+  else if(m==='antiphase'){ st={a1:e1+A, a2:e2-A, w1:0, w2:0}; }
+  else if(m==='beat'){ st={a1:e1+A, a2:e2,   w1:0, w2:0}; }
+  else { st={a1:e1, a2:e2, w1:0, w2:0}; }
+  simTime = 0;
+  hist.length = 0;
+  const names={inphase:'同相模 ω₀',antiphase:'反相模 ω₁',beat:'能量交換 (拍)'};
+  document.getElementById('modeBadge').textContent = names[m]||'—';
+  document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('active', b.dataset.mode===m));
+}
+
+/* ============================================================
+   繪圖
+   ============================================================ */
+function fitCanvas(cv, cssH){
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  const w = cv.clientWidth;
+  cv.width = Math.round(w*dpr);
+  cv.height = Math.round(cssH*dpr);
+  cv.style.height = cssH+'px';
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx, w, h:cssH};
+}
+
+/* ----- 模擬場景 ----- */
+const simCv = document.getElementById('sim');
+let simDims;
+function sizeSim(){
+  const w = simCv.clientWidth;
+  const cssH = Math.max(300, Math.min(460, w*0.62));
+  simDims = fitCanvas(simCv, cssH);
+}
+function drawMagnet(ctx, x, y, facing, pole){
+  // facing: +1 磁鐵在「往右」那側朝內(向左)；以朝內半邊著色決定極性
+  const w=20, hgt=13;
+  ctx.save();
+  ctx.translate(x,y);
+  // 外框
+  ctx.fillStyle='#0c1726'; ctx.strokeStyle='#33597e'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.roundRect(-w/2,-hgt/2,w,hgt,3); ctx.fill(); ctx.stroke();
+  // 兩半極：innerN 為朝間隙那一半是否為 N 極
+  const innerN = (pole==='N');
+  // facing=+1 表示間隙在左邊(此磁鐵屬右擺)；facing=-1 間隙在右
+  ctx.fillStyle = facing>0 ? (innerN?'#ff3b5c':'#2e7bff') : (innerN?'#2e7bff':'#ff3b5c');
+  ctx.fillRect(-w/2+1,-hgt/2+1, w/2-1, hgt-2);
+  ctx.fillStyle = facing>0 ? (innerN?'#2e7bff':'#ff3b5c') : (innerN?'#ff3b5c':'#2e7bff');
+  ctx.fillRect(0.5,-hgt/2+1, w/2-1.5, hgt-2);
+  ctx.restore();
+}
+function drawSim(){
+  if(!simDims) sizeSim();
+  const {ctx, w, h} = simDims;
+  ctx.clearRect(0,0,w,h);
+
+  // 比例尺：讓擺長在垂直方向留白後可容納
+  const topY = h*0.13;
+  const usableH = h - topY - 18;
+  let ppm = usableH / (P.L*1.18);
+  // 水平限制
+  const halfSpan = (P.D/2 + P.L*0.32);
+  if(halfSpan*ppm > w*0.46) ppm = w*0.46/halfSpan;
+
+  const cx = w/2;
+  const px1 = cx - P.D/2*ppm, px2 = cx + P.D/2*ppm, py = topY;
+
+  // 背景格線
+  ctx.strokeStyle='rgba(20,48,79,.45)'; ctx.lineWidth=1;
+  for(let gx=cx%40; gx<w; gx+=40){ ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,h); ctx.stroke(); }
+  for(let gy=0; gy<h; gy+=40){ ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(w,gy); ctx.stroke(); }
+
+  // 頂部支撐梁
+  ctx.fillStyle='#16304f';
+  ctx.fillRect(px1-26, py-12, (px2-px1)+52, 9);
+  ctx.fillStyle='#0a1322';
+  for(let i=0;i<((px2-px1)+52)/10;i++){ ctx.fillRect(px1-26+i*10, py-12, 4,9); }
+
+  // 鉛直參考虛線
+  ctx.setLineDash([3,5]); ctx.strokeStyle='rgba(111,147,173,.35)';
+  [px1,px2].forEach(px=>{ ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,py+usableH); ctx.stroke(); });
+  ctx.setLineDash([]);
+
+  // 兩擺端點
+  const Lpx = P.L*ppm, hpx = P.h*ppm;
+  const b1x = px1 + Lpx*Math.sin(st.a1), b1y = py + Lpx*Math.cos(st.a1);
+  const b2x = px2 + Lpx*Math.sin(st.a2), b2y = py + Lpx*Math.cos(st.a2);
+  const m1x = px1 + hpx*Math.sin(st.a1), m1y = py + hpx*Math.cos(st.a1);
+  const m2x = px2 + hpx*Math.sin(st.a2), m2y = py + hpx*Math.cos(st.a2);
+
+  // 角度弧
+  ctx.strokeStyle='rgba(0,212,255,.5)'; ctx.lineWidth=1.5;
+  [{px:px1,a:st.a1,bx:b1x},{px:px2,a:st.a2,bx:b2x}].forEach(o=>{
+    ctx.beginPath(); ctx.arc(o.px,py, 26, Math.PI/2, Math.PI/2 - o.a, o.a>0?true:false); ctx.stroke();
+  });
+
+  // 磁鐵間連線 / 力示意
+  const r = sep(st.a1,st.a2);
+  const Fmag = Math.abs(lastForce);
+  const fnorm = Math.min(1, Fmag/ (Math.abs(D.beta)/(Math.max(D.req*0.6,R_MIN)**2)+1e-9) );
+  ctx.strokeStyle = `rgba(0,212,255,${0.18+0.5*fnorm})`;
+  ctx.lineWidth = 1+2*fnorm;
+  ctx.setLineDash([5,4]);
+  ctx.beginPath(); ctx.moveTo(m1x,m1y); ctx.lineTo(m2x,m2y); ctx.stroke();
+  ctx.setLineDash([]);
+  // 力箭頭：排斥往外、吸引往內
+  const dirx = (m2x-m1x), diry=(m2y-m1y), dl=Math.hypot(dirx,diry)||1;
+  const ux=dirx/dl, uy=diry/dl;
+  const arrowLen = 10+26*fnorm;
+  const repel = P.sign>0;
+  function arrow(x,y,sx,sy){
+    ctx.strokeStyle = repel ? '#ffcf52' : '#ff5c8a';
+    ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth=2;
+    const ex=x+sx*arrowLen, ey=y+sy*arrowLen;
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(ex,ey); ctx.stroke();
+    const ang=Math.atan2(sy,sx);
+    ctx.beginPath(); ctx.moveTo(ex,ey);
+    ctx.lineTo(ex-7*Math.cos(ang-0.4), ey-7*Math.sin(ang-0.4));
+    ctx.lineTo(ex-7*Math.cos(ang+0.4), ey-7*Math.sin(ang+0.4));
+    ctx.closePath(); ctx.fill();
+  }
+  if(P.q>0){
+    if(repel){ arrow(m1x,m1y,-ux,-uy); arrow(m2x,m2y,ux,uy); }
+    else     { arrow(m1x,m1y, ux, uy); arrow(m2x,m2y,-ux,-uy); }
+  }
+
+  // 桿
+  [[px1,py,b1x,b1y],[px2,py,b2x,b2y]].forEach(o=>{
+    const grd=ctx.createLinearGradient(o[0],o[1],o[2],o[3]);
+    grd.addColorStop(0,'#3a6f96'); grd.addColorStop(1,'#5fd0ff');
+    ctx.strokeStyle=grd; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.shadowColor='rgba(0,212,255,.5)'; ctx.shadowBlur=8;
+    ctx.beginPath(); ctx.moveTo(o[0],o[1]); ctx.lineTo(o[2],o[3]); ctx.stroke();
+    ctx.shadowBlur=0;
+  });
+
+  // 樞軸
+  [[px1,py],[px2,py]].forEach(o=>{
+    ctx.fillStyle='#9fe9ff'; ctx.beginPath(); ctx.arc(o[0],o[1],4,0,7); ctx.fill();
+    ctx.strokeStyle='#16304f'; ctx.lineWidth=2; ctx.stroke();
+  });
+
+  // 磁鐵（依排斥/吸引決定相對極性）
+  // 排斥：兩磁鐵朝內為同極(都 N)；吸引：左擺朝內 N、右擺朝內 S
+  drawMagnet(ctx, m1x, m1y, -1, 'N');                 // 左擺(1)，間隙在右 -> facing -1
+  drawMagnet(ctx, m2x, m2y, +1, repel ? 'N' : 'S');   // 右擺(2)，間隙在左 -> facing +1
+
+  // 擺錘
+  [[b1x,b1y,'#46e0ff'],[b2x,b2y,'#ff8a5c']].forEach(o=>{
+    const g=ctx.createRadialGradient(o[0]-3,o[1]-3,1,o[0],o[1],11);
+    g.addColorStop(0,'#fff'); g.addColorStop(.4,o[2]); g.addColorStop(1,'rgba(0,0,0,.3)');
+    ctx.fillStyle=g; ctx.shadowColor=o[2]; ctx.shadowBlur=12;
+    ctx.beginPath(); ctx.arc(o[0],o[1],9,0,7); ctx.fill(); ctx.shadowBlur=0;
+  });
+
+  // 標籤
+  ctx.font='12px JetBrains Mono, monospace'; ctx.textAlign='center';
+  ctx.fillStyle='#46e0ff'; ctx.fillText('① ', px1-30, py+18);
+  ctx.fillStyle='#ff8a5c'; ctx.fillText('②', px2+30, py+18);
+}
+
+/* ----- 時間序列圖 ----- */
+const traceCv = document.getElementById('trace');
+let traceDims; const hist=[]; const WINDOW=16; // 秒
+function sizeTrace(){ traceDims = fitCanvas(traceCv, 230); }
+function drawTrace(){
+  if(!traceDims) sizeTrace();
+  const {ctx,w,h}=traceDims;
+  ctx.clearRect(0,0,w,h);
+  const padL=34, padR=8, padT=10, padB=20;
+  const x0=padL, x1=w-padR, y0=padT, y1=h-padB;
+  // y 範圍：依振幅
+  let amp = Math.max(P.A*1.25, 4);
+  // 格線
+  ctx.strokeStyle='rgba(20,48,79,.5)'; ctx.lineWidth=1; ctx.fillStyle='#5b7e98';
+  ctx.font='10px JetBrains Mono, monospace'; ctx.textAlign='right';
+  for(let k=-1;k<=1;k++){
+    const yy=(y0+y1)/2 - k*(y1-y0)/2*0.92;
+    ctx.beginPath(); ctx.moveTo(x0,yy); ctx.lineTo(x1,yy); ctx.stroke();
+    ctx.fillText((k*amp).toFixed(0)+'°', x0-4, yy+3);
+  }
+  // 0 軸加亮
+  ctx.strokeStyle='rgba(111,147,173,.4)';
+  ctx.beginPath(); ctx.moveTo(x0,(y0+y1)/2); ctx.lineTo(x1,(y0+y1)/2); ctx.stroke();
+  // x 標
+  ctx.textAlign='center';
+  const tEnd=simTime, tStart=Math.max(0,tEnd-WINDOW);
+  for(let s=Math.ceil(tStart);s<=Math.floor(tEnd);s+=2){
+    const xx=x0+(s-tStart)/WINDOW*(x1-x0);
+    ctx.strokeStyle='rgba(20,48,79,.5)';
+    ctx.beginPath(); ctx.moveTo(xx,y0); ctx.lineTo(xx,y1); ctx.stroke();
+    ctx.fillStyle='#5b7e98'; ctx.fillText(s+'s', xx, y1+13);
+  }
+  // 以相對平衡角畫，使曲線置中於 0
+  const tmp = hist.map(p=>({t:p.t, a1:p.a1-D.eqAng, a2:p.a2+D.eqAng}));
+  function plot(key,color){
+    ctx.strokeStyle=color; ctx.lineWidth=2; ctx.shadowColor=color; ctx.shadowBlur=6;
+    ctx.beginPath(); let started=false;
+    for(const p of tmp){
+      if(p.t<tStart) continue;
+      const xx=x0+(p.t-tStart)/WINDOW*(x1-x0);
+      const yy=(y0+y1)/2 - (p[key]*DEG)/amp*(y1-y0)/2*0.92;
+      if(!started){ctx.moveTo(xx,yy);started=true;} else ctx.lineTo(xx,yy);
+    }
+    ctx.stroke(); ctx.shadowBlur=0;
+  }
+  plot('a1','#46e0ff'); plot('a2','#ff8a5c');
+}
+
+/* ----- 頻率 vs h 散佈圖 ----- */
+const dispCv = document.getElementById('dispersion');
+let dispDims;
+function sizeDisp(){ dispDims = fitCanvas(dispCv, 230); }
+function freqAtH(hh){
+  // 在給定 h 重算 r0 與 ω1（其餘參數沿用目前值）
+  const Mgd=P.M*P.g*D.d;
+  let r=P.D;
+  for(let i=0;i<40;i++){
+    let a=-hh*D.beta/(Mgd*r*r);
+    let rn=P.D-2*hh*a; if(rn<R_MIN)rn=R_MIN;
+    if(Math.abs(rn-r)<1e-9){r=rn;break;} r=rn;
+  }
+  const Keff=2*D.beta/(r*r*r);
+  const w1sq=D.w0*D.w0 + 2*Keff*hh*hh/D.I;
+  const w1=Math.sqrt(Math.max(w1sq,0));
+  return {w1, we:Math.abs(w1-D.w0), unstable:w1sq<=0};
+}
+function drawDispersion(){
+  if(!dispDims) sizeDisp();
+  const {ctx,w,h}=dispDims;
+  ctx.clearRect(0,0,w,h);
+  const padL=38,padR=10,padT=12,padB=22;
+  const x0=padL,x1=w-padR,y0=padT,y1=h-padB;
+  const hMax=Math.min(1.0, P.L);
+  // y 範圍
+  let yMax=D.w0*1.05;
+  for(let i=0;i<=40;i++){ const f=freqAtH(hMax*i/40); if(f.w1>yMax)yMax=f.w1; }
+  yMax*=1.08;
+  // 格線+刻度
+  ctx.strokeStyle='rgba(20,48,79,.5)';ctx.fillStyle='#5b7e98';
+  ctx.font='10px JetBrains Mono, monospace';
+  ctx.textAlign='right';
+  for(let k=0;k<=4;k++){
+    const yy=y1-(y1-y0)*k/4, v=yMax*k/4;
+    ctx.beginPath();ctx.moveTo(x0,yy);ctx.lineTo(x1,yy);ctx.stroke();
+    ctx.fillText(v.toFixed(1), x0-4, yy+3);
+  }
+  ctx.textAlign='center';
+  for(let k=0;k<=5;k++){
+    const xx=x0+(x1-x0)*k/5, v=hMax*k/5;
+    ctx.beginPath();ctx.moveTo(xx,y0);ctx.lineTo(xx,y1);ctx.stroke();
+    ctx.fillText(v.toFixed(1), xx, y1+13);
+  }
+  ctx.fillStyle='#5b7e98';ctx.fillText('h (m)', (x0+x1)/2, h-3);
+  ctx.save();ctx.translate(11,(y0+y1)/2);ctx.rotate(-Math.PI/2);ctx.fillText('ω (rad/s)',0,0);ctx.restore();
+  // 曲線
+  const X=hh=>x0+(x1-x0)*hh/hMax;
+  const Y=v=>y1-(y1-y0)*v/yMax;
+  // ω0 (平)
+  ctx.strokeStyle='#7fffd4';ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(X(0),Y(D.w0));ctx.lineTo(X(hMax),Y(D.w0));ctx.stroke();
+  // ω1, we
+  function curve(prop,color){
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.shadowColor=color;ctx.shadowBlur=5;ctx.beginPath();
+    for(let i=0;i<=80;i++){ const hh=hMax*i/80; const f=freqAtH(hh);
+      const xx=X(hh), yy=Y(prop==='w1'?f.w1:f.we);
+      i?ctx.lineTo(xx,yy):ctx.moveTo(xx,yy);
+    } ctx.stroke();ctx.shadowBlur=0;
+  }
+  curve('w1','#ff5c8a'); curve('we','#ffcf52');
+  // 當前 h 標記
+  ctx.strokeStyle='rgba(0,212,255,.8)';ctx.setLineDash([4,4]);ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.moveTo(X(P.h),y0);ctx.lineTo(X(P.h),y1);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='#00d4ff';ctx.beginPath();ctx.arc(X(P.h),Y(D.w1),3.5,0,7);ctx.fill();
+}
+
+/* ============================================================
+   數據面板
+   ============================================================ */
+function updateData(){
+  const set=(id,v)=>document.getElementById(id).textContent=v;
+  set('dW0', D.w0.toFixed(3));
+  set('dW1', D.unstable? '—' : D.w1.toFixed(3));
+  set('dWe', D.unstable? '—' : D.we.toFixed(3));
+  set('dT0', (2*Math.PI/D.w0).toFixed(3));
+  set('dTe', (D.unstable||D.we<1e-4)? '∞' : (2*Math.PI/D.we).toFixed(2));
+  set('dK', D.Keff.toFixed(3));
+  set('dR', D.req.toFixed(3));
+  set('dEq', (D.eqAng*DEG).toFixed(2));
+  document.getElementById('boxW1').parentElement.classList.toggle('warn', D.unstable);
+  document.getElementById('boxTe').parentElement.classList.toggle('warn', D.unstable);
+  const note=document.getElementById('theoryNote');
+  if(D.unstable){
+    note.innerHTML='⚠ <b style="color:#ff5c8a">不穩定區</b>：吸引耦合過強，反相模 ω₁² &lt; 0，兩擺會相吸崩潰（模擬中已限制最小間距以免數值發散）。請降低磁極強度 q 或增大樞軸間距 D。';
+  }else{
+    note.innerHTML='理論驗證：依小角度耦合擺理論，反相模頻率 ω₁ 隨磁鐵位置 h 增大而上升，且頻率分裂 (ω₁²−ω₀²) ∝ h²；拍頻 ωₑ = |ω₁ − ω₀|。可拖曳 h 滑桿，觀察右側「頻率 vs h」曲線是否符合。';
+  }
+}
+
+/* ============================================================
+   主迴圈
+   ============================================================ */
+let playing=true, lastT=performance.now();
+function loop(now){
+  let dtReal=(now-lastT)/1000; lastT=now;
+  if(dtReal>0.1) dtReal=0.1;
+  if(playing){
+    let dtSim=dtReal*P.speed;
+    const dtPhys=0.0015;
+    let n=Math.ceil(dtSim/dtPhys); if(n>60)n=60;
+    const step=dtSim/n;
+    for(let i=0;i<n;i++){ rk4(st, step); simTime+=step; }
+    // 防 NaN
+    if(!isFinite(st.a1)||!isFinite(st.a2)){ setMode(mode); }
+    // 記錄
+    hist.push({t:simTime, a1:st.a1, a2:st.a2});
+    while(hist.length && hist[0].t < simTime-WINDOW-1) hist.shift();
+    lastSep=sep(st.a1,st.a2);
+  }
+  // 讀數
+  document.getElementById('rtime').textContent=simTime.toFixed(2);
+  document.getElementById('ra1').textContent=((st.a1-D.eqAng)*DEG).toFixed(1);
+  document.getElementById('ra2').textContent=((st.a2+D.eqAng)*DEG).toFixed(1);
+  document.getElementById('rforce').textContent=Math.abs(lastForce).toFixed(3);
+
+  drawSim();
+  drawTrace();
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   星空背景（靜態，效能友善）
+   ============================================================ */
+function drawStars(){
+  const cv=document.getElementById('stars');
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=innerWidth*dpr; cv.height=innerHeight*dpr;
+  cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,innerWidth,innerHeight);
+  const n=Math.floor(innerWidth*innerHeight/9000);
+  for(let i=0;i<n;i++){
+    const x=Math.random()*innerWidth, y=Math.random()*innerHeight;
+    const r=Math.random()*1.3, a=Math.random()*0.6+0.1;
+    ctx.fillStyle=`rgba(120,200,255,${a})`;
+    ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  }
+}
+
+/* ============================================================
+   控制項綁定
+   ============================================================ */
+function bindSlider(id, key, fmt, after){
+  const el=document.getElementById(id), lab=document.getElementById('v'+id);
+  const upd=()=>{
+    P[key]=parseFloat(el.value);
+    lab.textContent= fmt? fmt(P[key]) : P[key];
+    if(key==='L'){ // h 上限跟著 L
+      const hEl=document.getElementById('h'); hEl.max=P.L.toFixed(2);
+      if(P.h>P.L){ P.h=P.L; hEl.value=P.L; document.getElementById('vh').textContent=P.L.toFixed(2); }
+    }
+    if(after) after();
+    recompute();
+  };
+  el.addEventListener('input', upd);
+}
+bindSlider('L','L', v=>v.toFixed(2));
+bindSlider('M','M', v=>v.toFixed(2));
+bindSlider('h','h', v=>v.toFixed(2));
+bindSlider('D','D', v=>v.toFixed(2));
+bindSlider('q','q', v=>v.toFixed(0));
+bindSlider('g','g', v=>v.toFixed(2));
+bindSlider('A','A', v=>v.toFixed(v%1?1:0), ()=>{ if(mode!=='free') setMode(mode); });
+bindSlider('S','speed', v=>v.toFixed(2));
+
+document.querySelectorAll('[data-mode]').forEach(b=>{
+  b.addEventListener('click',()=>{ setMode(b.dataset.mode); });
+});
+document.querySelectorAll('[data-pol]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('[data-pol]').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    P.sign = b.dataset.pol==='repel'? +1 : -1;
+    recompute(); setMode(mode);
+  });
+});
+document.getElementById('playBtn').addEventListener('click',function(){
+  playing=!playing;
+  this.textContent= playing? '⏸ 暫停':'▶ 播放';
+  this.classList.toggle('primary', playing);
+});
+document.getElementById('resetBtn').addEventListener('click',()=>{ setMode(mode); });
+
+/* ============================================================
+   啟動
+   ============================================================ */
+function resizeAll(){ drawStars(); sizeSim(); sizeTrace(); sizeDisp(); drawDispersion(); }
+window.addEventListener('resize', resizeAll);
+
+drawStars(); sizeSim(); sizeTrace(); sizeDisp();
+recompute();
+setMode('beat');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
